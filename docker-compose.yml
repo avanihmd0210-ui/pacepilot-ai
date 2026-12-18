@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: vayufit
+      POSTGRES_PASSWORD: vayufit_dev_password
+      POSTGRES_DB: vayufit
+    ports:
+      - "5432:5432"
+    volumes:
+      - vayufit_pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vayufit -d vayufit"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  vayufit-api:
+    build: .
+    image: pacepilot-ai:local
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://vayufit:vayufit_dev_password@db:5432/vayufit
+    ports:
+      - "8000:8000"
+
+volumes:
+  vayufit_pgdata:
