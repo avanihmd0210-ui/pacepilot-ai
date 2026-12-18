@@ -131,7 +131,7 @@ docker-compose.yml       Local Postgres + API dev stack
 ### 1. Local Installation
 
 ```bash
-git clone https://github.com/<your-username>/pacepilot-ai.git
+git clone https://github.com/avanihmd0210-ui/pacepilot-ai.git
 cd pacepilot-ai
 python3.12 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
