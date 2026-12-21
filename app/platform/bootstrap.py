@@ -81,10 +81,16 @@ def build_worker_deps(
     gemini = build_gemini_client(settings, redis_client)
     muscle_repo = LearnedMuscleMapRepo(database)
 
+    strava = (
+        build_strava_client(settings, database, redis_client, token_store=store)
+        if settings.strava_enabled
+        else None
+    )
+
     return WorkerDeps(
         owner_chat_id=settings.telegram_owner_chat_id,
         training_goal_default=settings.training_goal,
-        strava=build_strava_client(settings, database, redis_client, token_store=store),
+        strava=strava,
         telegram=tg,
         orchestrator=OrchestratorAgent(gemini, settings.gemini_model_orchestrator),
         strength_analyst=StrengthAnalystAgent(gemini, settings.gemini_model_analyst),

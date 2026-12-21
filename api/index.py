@@ -24,7 +24,7 @@ from app.security.auth import constant_time_eq
 from app.security.redact import configure_logging
 from app.storage.event_log import EventLog
 from app.storage.oauth_state import consume_oauth_state
-from app.web import cron, oauth_callback, strava_webhook, telegram_webhook
+from app.web import cron, dashboard, oauth_callback, strava_webhook, telegram_webhook
 from app.web import worker as worker_module
 from app.web.types import WebResponse
 
@@ -77,15 +77,61 @@ def _check_cron_auth(headers: dict[str, str], secret: str) -> bool:
 
 def _route_get(path: str, environ: dict, rt: AppRuntime) -> WebResponse:
     if path in {"/", "/health", "/api/health"}:
-        return WebResponse.json(200, {"service": "pacepilot-ai", "brand": "VayuFit", "status": "ok"})
+        return WebResponse.json(
+            200,
+            {
+                "service": "pacepilot-ai",
+                "brand": "VayuFit",
+                "status": "ok",
+                "strava_enabled": rt.settings.strava_enabled,
+            },
+        )
+
+    if path in {"/dashboard", "/dashboard/"}:
+        return dashboard.serve_static("index.html")
+
+    if path.startswith("/dashboard/static/"):
+        return dashboard.serve_static(path.removeprefix("/dashboard/static/"))
+
+    if path == "/api/dashboard/overview":
+        return dashboard.handle_overview(read_query(environ), db=rt.db)
+
+    if path == "/api/dashboard/charts":
+        return dashboard.handle_charts(read_query(environ), db=rt.db)
+
+    if path == "/api/dashboard/strength":
+        return dashboard.handle_strength_analytics(read_query(environ), db=rt.db)
+
+    if path == "/api/dashboard/activities":
+        return dashboard.handle_activities(read_query(environ), db=rt.db)
+
+    if path.startswith("/api/dashboard/activities/"):
+        activity_id = path.removeprefix("/api/dashboard/activities/")
+        return dashboard.handle_activity_detail(activity_id, read_query(environ), db=rt.db)
+
+    if path == "/api/dashboard/export.csv":
+        return dashboard.handle_export_csv(read_query(environ), db=rt.db)
+
+    if path == "/api/dashboard/ai-insights":
+        return dashboard.handle_ai_insights(read_query(environ), db=rt.db, worker_deps=rt.worker_deps)
+
+    if path == "/api/dashboard/goals":
+        return dashboard.handle_goals_get(read_query(environ), db=rt.db)
+
+    if path == "/api/dashboard/plan":
+        return dashboard.handle_plan_get(read_query(environ), db=rt.db)
 
     if path == "/api/webhook/strava":
+        if not rt.settings.strava_enabled:
+            return WebResponse.json(503, {"error": "strava integration disabled"})
         return strava_webhook.handle_get(
             read_query(environ),
             verify_token=rt.settings.strava_verify_token,
         )
 
     if path == "/api/oauth/strava/callback":
+        if not rt.settings.strava_enabled:
+            return WebResponse.json(503, {"error": "strava integration disabled"})
         return oauth_callback.handle_get(
             read_query(environ),
             consume_state=lambda state: consume_oauth_state(rt.redis, state),
@@ -110,7 +156,29 @@ def _route_get(path: str, environ: dict, rt: AppRuntime) -> WebResponse:
 
 
 def _route_post(path: str, environ: dict, rt: AppRuntime) -> WebResponse:
+    if path == "/api/dashboard/goals":
+        return dashboard.handle_goals_post(read_query(environ), read_body(environ), db=rt.db)
+
+    if path == "/api/dashboard/plan":
+        return dashboard.handle_plan_post(read_query(environ), read_body(environ), db=rt.db)
+
+    if path == "/api/dashboard/workouts":
+        return dashboard.handle_log_workout_post(read_query(environ), read_body(environ), db=rt.db)
+
+    if path == "/api/dashboard/gpx":
+        return dashboard.handle_gpx_upload_post(read_query(environ), read_body(environ), db=rt.db)
+
+    if path == "/api/dashboard/chat":
+        return dashboard.handle_chat_post(
+            read_query(environ),
+            read_body(environ),
+            db=rt.db,
+            worker_deps=rt.worker_deps,
+        )
+
     if path == "/api/webhook/strava":
+        if not rt.settings.strava_enabled or rt.settings.strava_athlete_id is None:
+            return WebResponse.json(200, {"status": "strava_disabled"})
         return strava_webhook.handle_post(
             read_body(environ),
             expected_subscription_id=rt.settings.strava_subscription_id or -1,

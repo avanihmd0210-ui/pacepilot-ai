@@ -130,6 +130,7 @@ class _FakeTelegram:
 class _FakeHistory:
     def __init__(self) -> None:
         self.strength_saved = 0
+        self.endurance_saved = 0
         self.briefings: list[str] = []
 
     def get_previous_occurrence(self, key: str, before: datetime):
@@ -152,6 +153,9 @@ class _FakeHistory:
 
     def record_strength_session(self, *, activity_raw_json: dict, context) -> None:
         self.strength_saved += 1
+
+    def record_endurance_session(self, *, activity_raw_json: dict, context) -> None:
+        self.endurance_saved += 1
 
     def get_recent_prs(self, limit: int = 10):
         return [("bench_press", "heaviest_weight", 85.0, datetime(2026, 7, 26, tzinfo=UTC))]
@@ -362,6 +366,89 @@ def test_worker_strength_fallback_commands_deauth_and_conversation_chart() -> No
     saved_before = history.strength_saved
     worker.process_telegram_update({"message": {"chat": {"id": 42}, "text": "/last"}}, deps)
     assert history.strength_saved == saved_before
+
+
+def test_optional_strava_log_and_demo_commands() -> None:
+    deps, tg, history, _, _ = _make_worker_deps(llm_enabled=True)
+    deps.strava = None
+
+    # /log strength paste
+    worker.process_telegram_update(
+        {
+            "message": {
+                "chat": {"id": 42},
+                "text": "/log Push Day\nBench Press (Barbell)\nSet 1: 80 kg x 8\nSet 2: 80 kg x 7",
+            }
+        },
+        deps,
+    )
+    assert history.strength_saved == 1
+    assert len(tg.photos) == 1
+
+    # /log run quick entry
+    worker.process_telegram_update(
+        {"message": {"chat": {"id": 42}, "text": "/log run 10km 54m hr 148 cad 176"}},
+        deps,
+    )
+    assert history.endurance_saved == 1
+    assert len(tg.photos) == 2
+
+    # /demo fires full strength briefing pipeline
+    worker.process_telegram_update({"message": {"chat": {"id": 42}, "text": "/demo"}}, deps)
+    assert history.strength_saved == 2
+    assert len(tg.photos) == 3
+
+    # Settings with blank Strava vars succeed cleanly and report strava_enabled=False
+    cfg = Settings(
+        telegram_bot_token="123456789:AAFakeBotTokenForUnitTests0000000000",
+        telegram_webhook_secret="t" * 24,
+        telegram_owner_chat_id=42,
+        strava_client_id="",
+        strava_client_secret="",
+        strava_verify_token="",
+        strava_athlete_id="",  # type: ignore[arg-type]
+        gemini_api_key="AIzaFakeKeyForUnitTests0000000000000000",
+        database_url="postgresql://u:p@localhost:5432/vayufit",
+        upstash_redis_rest_url="https://example.upstash.io",
+        upstash_redis_rest_token="redis",
+        qstash_token="qstash",
+        qstash_current_signing_key="c" * 32,
+        qstash_next_signing_key="n" * 32,
+        app_url="https://vayufit.example.com",
+        encryption_key=Fernet.generate_key().decode(),
+        internal_api_secret="i" * 24,
+    )
+    assert cfg.strava_enabled is False
+
+    rt = AppRuntime(
+        settings=cfg,
+        db=None,
+        redis=_FakeRedis(),
+        event_log=_FakeEventLog(),
+        queue=_FakeQueue(),
+        token_store=_FakeTokenStore(),
+        telegram=_FakeTelegram(),
+        worker_deps=deps,
+        worker_url=f"{cfg.app_url}/api/worker",
+    )
+    wsgi_app = create_app(rt)
+    captured: dict = {}
+
+    def start_response(status: str, resp_headers: list) -> None:
+        captured["status"] = status
+
+    chunks = wsgi_app(
+        {
+            "REQUEST_METHOD": "GET",
+            "PATH_INFO": "/api/health",
+            "QUERY_STRING": "",
+            "CONTENT_LENGTH": "0",
+            "wsgi.input": io.BytesIO(b""),
+        },
+        start_response,
+    )
+    assert captured["status"].startswith("200")
+    assert json.loads(b"".join(chunks))["strava_enabled"] is False
 
 
 def test_wsgi_app_routes_health_webhooks_and_worker() -> None:

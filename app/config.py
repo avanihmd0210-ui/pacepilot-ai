@@ -27,11 +27,11 @@ class Settings(BaseSettings):
     telegram_webhook_secret: str
     telegram_owner_chat_id: int
 
-    # ── Strava API ────────────────────────────────────────
-    strava_client_id: str
-    strava_client_secret: str
-    strava_verify_token: str
-    strava_athlete_id: int
+    # ── Strava API (optional — omit to run via Telegram /log) ─
+    strava_client_id: str = ""
+    strava_client_secret: str = ""
+    strava_verify_token: str = ""
+    strava_athlete_id: int | None = None
     strava_api_base: str = "https://www.strava.com/api/v3"
     strava_subscription_id: int | None = None
 
@@ -70,7 +70,15 @@ class Settings(BaseSettings):
     distance_unit: Literal["km", "mi"] = "km"
     training_goal: str = "Hybrid — lifting + running, general fitness"
 
-    @field_validator("strava_subscription_id", "max_hr", "resting_hr", "lthr", "bodyweight_kg", mode="before")
+    @field_validator(
+        "strava_athlete_id",
+        "strava_subscription_id",
+        "max_hr",
+        "resting_hr",
+        "lthr",
+        "bodyweight_kg",
+        mode="before",
+    )
     @classmethod
     def _empty_to_none(cls, value: object) -> object:
         return None if value == "" else value
@@ -91,12 +99,23 @@ class Settings(BaseSettings):
             )
         return value
 
-    @field_validator("telegram_webhook_secret", "strava_verify_token", "internal_api_secret")
+    @field_validator("telegram_webhook_secret", "internal_api_secret")
     @classmethod
     def _validate_secret_length(cls, value: str) -> str:
         if len(value) < 16:
             raise ValueError("Secret value must be at least 16 characters long.")
         return value
+
+    @field_validator("strava_verify_token")
+    @classmethod
+    def _validate_optional_strava_token(cls, value: str) -> str:
+        if value and len(value) < 16:
+            raise ValueError("STRAVA_VERIFY_TOKEN must be at least 16 characters when set.")
+        return value
+
+    @property
+    def strava_enabled(self) -> bool:
+        return bool(self.strava_client_id and self.strava_client_secret and self.strava_athlete_id is not None)
 
     @field_validator("log_level")
     @classmethod

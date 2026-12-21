@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from io import BytesIO
@@ -84,7 +85,7 @@ class TokenStoreLike(Protocol):
 class WorkerDeps:
     owner_chat_id: int
     training_goal_default: str
-    strava: StravaLike
+    strava: StravaLike | None
     telegram: TelegramLike
     orchestrator: OrchestratorAgent
     strength_analyst: StrengthAnalystAgent
@@ -167,6 +168,9 @@ def _meets_briefing_threshold(activity: dict, deps: WorkerDeps) -> bool:
 
 def process_strava_activity(payload: dict, deps: WorkerDeps) -> None:
     if payload.get("aspect_type") == "delete":
+        return
+    if deps.strava is None:
+        logger.warning("Received Strava activity payload but Strava integration is disabled.")
         return
 
     activity = deps.strava.get_activity(int(payload["object_id"]))
@@ -329,13 +333,24 @@ def _run_strength_briefing(activity: dict, deps: WorkerDeps) -> None:
     )
 
 
-def _run_endurance_briefing(activity: dict, deps: WorkerDeps) -> None:
+def _run_endurance_briefing(
+    activity: dict,
+    deps: WorkerDeps,
+    *,
+    streams: dict | None = None,
+    laps: list[dict] | None = None,
+) -> None:
     start_time = datetime.fromisoformat(activity["start_date"].replace("Z", "+00:00"))
-    streams = deps.strava.get_activity_streams(
-        int(activity["id"]),
-        ["time", "heartrate", "distance", "altitude", "velocity_smooth", "cadence", "grade_smooth", "moving"],
-    )
-    laps = deps.strava.get_activity_laps(int(activity["id"]))
+    if streams is None:
+        if deps.strava is None:
+            streams = {}
+        else:
+            streams = deps.strava.get_activity_streams(
+                int(activity["id"]),
+                ["time", "heartrate", "distance", "altitude", "velocity_smooth", "cadence", "grade_smooth", "moving"],
+            )
+    if laps is None:
+        laps = deps.strava.get_activity_laps(int(activity["id"])) if deps.strava is not None else []
     profile = deps.profile_repo.get()
     acute_7d, chronic_28d, median_28d = _safe_endurance_load_window(deps.exercise_history, start_time)
 
@@ -534,13 +549,15 @@ def _handle_command(text: str, chat_id: int, deps: WorkerDeps) -> None:
     if command == "/start":
         deps.telegram.send_markdown(
             chat_id,
-            "👋 I'm **VayuFit**. I'll message you automatically after a completed workout or run, "
-            "then chat about it for 30 minutes. Try `/help` for commands.",
+            "👋 I'm **VayuFit**. Send `/log` to record a lift or run (or `/demo` to try a sample briefing), "
+            "and I'll reply with deep-dive analytics, a chart, and 30 minutes of coaching Q&A. Try `/help` for commands.",
         )
     elif command == "/help":
         deps.telegram.send_markdown(
             chat_id,
             "**VayuFit Commands**\n"
+            "- `/log` — log a lifting workout or run directly in Telegram\n"
+            "- `/demo [run]` — send a sample workout briefing end-to-end\n"
             "- `/last` — resend the most recent briefing\n"
             "- `/week` — 7-day lifting & endurance summary\n"
             "- `/pr` — recent personal records\n"
@@ -551,6 +568,10 @@ def _handle_command(text: str, chat_id: int, deps: WorkerDeps) -> None:
             "- `/forget` — clear current conversation memory\n"
             "- `/debug` — show recent webhook event status",
         )
+    elif command == "/log":
+        _handle_log_command(args, chat_id, deps)
+    elif command == "/demo":
+        _handle_demo_command(args, chat_id, deps)
     elif command == "/last":
         _handle_last_command(chat_id, deps)
     elif command == "/forget":
@@ -588,6 +609,13 @@ def _handle_last_command(chat_id: int, deps: WorkerDeps) -> None:
         deps.telegram.send_markdown(
             chat_id,
             "Nothing logged yet — once a run or lifting session syncs from Strava, `/last` will show it.",
+        )
+        return
+
+    if deps.strava is None:
+        deps.telegram.send_markdown(
+            chat_id,
+            "No cached briefing found for the last activity (Strava sync is disabled). Try `/log` or `/demo`.",
         )
         return
 
@@ -754,6 +782,123 @@ def _handle_profile_command(args: str, chat_id: int, deps: WorkerDeps) -> None:
         chat_id,
         "Usage: `/profile`, `/profile goal <text>`, or `/profile <max_hr|resting_hr|lthr|bodyweight_kg|weight_unit|distance_unit> <value>`.",
     )
+
+
+_MANUAL_RUN_RE = re.compile(
+    r"^(?P<sport>run|ride|walk)\s+(?P<dist>\d+(?:\.\d+)?)\s*(?P<dunit>km|mi)\s+"
+    r"(?:(?P<hours>\d+)\s*h\s*)?(?P<mins>\d+)\s*m"
+    r"(?:\s+hr\s+(?P<hr>\d+))?"
+    r"(?:\s+cad\s+(?P<cad>\d+(?:\.\d+)?))?$",
+    re.IGNORECASE,
+)
+
+
+def _synthetic_streams(distance_m: float, duration_s: int, avg_hr: int | None) -> dict:
+    steps = max(2, min(60, duration_s // 60 + 1))
+    dt = duration_s / (steps - 1)
+    times = [round(i * dt, 1) for i in range(steps)]
+    dists = [round(i * distance_m / (steps - 1), 1) for i in range(steps)]
+    vel = distance_m / duration_s if duration_s > 0 else 0.0
+    streams: dict[str, dict[str, list]] = {
+        "time": {"data": times},
+        "distance": {"data": dists},
+        "velocity_smooth": {"data": [round(vel, 3)] * steps},
+        "moving": {"data": [True] * steps},
+    }
+    if avg_hr is not None:
+        # Gentle realistic cardiac drift across the synthetic stream.
+        hrs = [round(avg_hr - 6 + (12 * i / (steps - 1)), 1) for i in range(steps)]
+        streams["heartrate"] = {"data": hrs}
+    return streams
+
+
+def _handle_log_command(args: str, chat_id: int, deps: WorkerDeps) -> None:
+    if not args:
+        deps.telegram.send_markdown(
+            chat_id,
+            "**Log a Workout**\n"
+            "*Lifting (paste Hevy-style lines):*\n"
+            "`/log Push Day`\n"
+            "`Bench Press (Barbell)`\n"
+            "`Set 1: 80 kg x 8`\n"
+            "`Set 2: 80 kg x 7`\n\n"
+            "*Run / Ride / Walk:*\n"
+            "`/log run 10km 54m hr 148`\n"
+            "`/log ride 25km 1h10m hr 140`",
+        )
+        return
+
+    now = datetime.now(UTC)
+    synthetic_id = int(now.timestamp() * 1000)
+
+    run_match = _MANUAL_RUN_RE.match(args.strip())
+    if run_match:
+        sport_raw = run_match.group("sport").capitalize()
+        dist_val = float(run_match.group("dist"))
+        distance_m = dist_val * (1609.344 if run_match.group("dunit").lower() == "mi" else 1000.0)
+        hours = int(run_match.group("hours") or 0)
+        mins = int(run_match.group("mins"))
+        duration_s = max(60, hours * 3600 + mins * 60)
+        avg_hr = int(run_match.group("hr")) if run_match.group("hr") else None
+        cad_spm = float(run_match.group("cad")) if run_match.group("cad") else None
+
+        activity = {
+            "id": synthetic_id,
+            "name": f"{sport_raw} — {dist_val:g}{run_match.group('dunit').lower()}",
+            "sport_type": sport_raw,
+            "start_date": now.isoformat().replace("+00:00", "Z"),
+            "distance": distance_m,
+            "moving_time": duration_s,
+            "elapsed_time": duration_s,
+            "average_heartrate": avg_hr,
+            "max_heartrate": avg_hr + 15 if avg_hr else None,
+            "average_cadence": cad_spm / 2.0 if cad_spm else None,
+            "description": f"Logged manually via Telegram: {args}",
+        }
+        _run_endurance_briefing(
+            activity,
+            deps,
+            streams=_synthetic_streams(distance_m, duration_s, avg_hr),
+            laps=[],
+        )
+        return
+
+    lines = args.splitlines()
+    title = lines[0].strip() if len(lines) > 1 and not re.search(r"\d+\s*(kg|lbs?)", lines[0], re.IGNORECASE) else "Logged Workout"
+    description = "\n".join(lines[1:]) if title != "Logged Workout" else args
+    parsed = parse_hevy_strava_description(description, title)
+    if not parsed.exercises:
+        deps.telegram.send_markdown(
+            chat_id,
+            "I couldn't parse any exercises or run summary from that. Send `/log` alone for examples.",
+        )
+        return
+
+    activity = {
+        "id": synthetic_id,
+        "name": title,
+        "sport_type": "WeightTraining",
+        "start_date": now.isoformat().replace("+00:00", "Z"),
+        "elapsed_time": max(600, sum(len(ex.sets) for ex in parsed.exercises) * 180),
+        "description": description,
+    }
+    _run_strength_briefing(activity, deps)
+
+
+def _handle_demo_command(args: str, chat_id: int, deps: WorkerDeps) -> None:
+    if args.strip().lower() == "run":
+        _handle_log_command("run 10km 54m hr 148 cad 176", chat_id, deps)
+        return
+    demo_workout = (
+        "Upper Body Demo\n"
+        "Shoulder Press (Dumbbell)\n"
+        "Set 1: 40 kg x 8\n"
+        "Set 2: 50 kg x 8\n"
+        "Lat Pulldown (Cable)\n"
+        "Set 1: 60 kg x 10\n"
+        "Set 2: 65 kg x 8"
+    )
+    _handle_log_command(demo_workout, chat_id, deps)
 
 
 def _handle_callback(callback_data: str, chat_id: int, deps: WorkerDeps) -> None:

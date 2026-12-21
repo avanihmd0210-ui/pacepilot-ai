@@ -13,9 +13,40 @@
 
 > *Add your live screenshots or recorded Telegram GIFs here once deployed.*
 
-| Post-Workout Briefing | Dark-Mode Chart Output | 30-Min Coach Q&A |
+| Post-Workout Briefing | Interactive Web Dashboard | 30-Min Coach Q&A |
 | --- | --- | --- |
-| `![Briefing placeholder](docs/screenshots/briefing.png)` | `![Chart placeholder](docs/screenshots/chart.png)` | `![Chat placeholder](docs/screenshots/chat.png)` |
+| `![Briefing placeholder](docs/screenshots/briefing.png)` | `![Dashboard placeholder](docs/screenshots/dashboard.png)` | `![Chat placeholder](docs/screenshots/chat.png)` |
+
+---
+
+## Interactive Web Dashboard (`/dashboard`)
+
+VayuFit ships with a responsive, dark/light-mode **sports-analytics web dashboard** served straight from `api/index.py` (zero extra Node build step):
+
+- **KPI Overview Header:** Weekly/monthly distance, total time, elevation gain, average run pace, and activity count — each with period-over-period % delta, animated count-up numbers, and glowing Chart.js sparklines.
+- **Interactive Charts (PNG exportable):**
+  - `Endurance | Strength` toggle inside **Analytics**
+  - Weekly **Training Volume** bar chart (`Distance | Time | Elevation` toggle)
+  - Dual-axis **Pace & Heart Rate Trend** with scroll/drag zoom, hover tooltips, and `7D / 30D / 90D / 1Y / Custom` date selectors
+  - **Training Load (CTL / ATL / TSB)** EWMA curves with Fresh / Optimal / Fatigued / Overtrained zones
+  - **Heart-Rate Zone** donut with **Okabe-Ito** colorblind-safe palette toggle
+  - 365-day GitHub-style **Consistency Calendar Heatmap** with current & longest streaks
+  - **Strength Analytics View:** Lifting volume, working sets, Push/Pull & Upper/Lower balance ratios, **Volume by Muscle Group** horizontal bar chart, and interactive per-exercise **e1RM Progression** chart
+  - **Personal Records** panel (endurance 5K / 10K / Half Marathon / longest run / biggest climb + strength PRs)
+- **Activity Explorer, `.gpx` Upload & Detail Drawer:** Searchable, sortable, filterable, paginated table with CSV export; **+ Log Workout** supports manual strength paste, cardio entries, and free **`.gpx` file drag-and-drop upload** (pure-Python XML parser with Haversine distance, elevation gain, HR extraction, km splits, and route map). Clicking any row opens a slide-over drawer with a **Leaflet GPS route map**, elevation + HR stream chart, splits table, strength sets, and cached AI coach briefing.
+- **AI Coach Panel & Interactive Chat:** Weekly summary, recovery guidance, and recommended next workout with reasoning — backed by safety guardrails (`TSB < -25` or `ACWR > 1.5` forces rest/easy day) and instant deterministic fallback — plus an interactive **Ask VayuFit AI Coach** chat bar that renders **inline Chart.js charts** right inside chat bubbles (e.g., bench press e1RM, HR zones, muscle balance, training load).
+- **Plan & Goals:** Editable weekly Mon–Sun workout plan (`migrations/004_workout_plan.sql`) fed into AI Coach recommendations, plus weekly distance target, race date, distance, and target finish time (`migrations/003_athlete_goals.sql`) with animated SVG progress rings and Riegel projected finish time.
+- **UX & Accessibility:** Persistent left sidebar (`Overview`, `Analytics`, `AI Coach`, `Activities`, `Plan & Goals`), dark/light theme toggle, `km`/`mi` unit toggle, skeleton loaders, empty/error states, keyboard navigation (`Escape` closes drawer/modal), ARIA labels, and `prefers-reduced-motion` support.
+
+### Demo Mode (No Strava Account Required)
+
+Explore a full year of deterministic running, cycling, and lifting data (complete with GPS polylines, splits, streams, and strength sets) right away:
+
+```bash
+python -c "from wsgiref.simple_server import make_server; from api.index import app; make_server('127.0.0.1', 8080, app).serve_forever()"
+```
+
+Open **`http://127.0.0.1:8080/dashboard?demo=1`** (or click **Demo Mode / Live Data** in the header anytime).
 
 ---
 
@@ -116,7 +147,7 @@ app/
   security/              Constant-time auth, Fernet cipher, QStash JWT verifier, log redaction
   storage/               Postgres repos, Redis client/lock, QStash publisher, OAuth state
   web/                   Transport-agnostic endpoint handlers
-migrations/              Idempotent SQL schema files (001, 002)
+migrations/              Idempotent SQL schema files (001–004)
 scripts/                 apply_migrations, bootstrap_oauth, setup_*_webhook, backfill_history, delete_all_data
 tests/                   Unit tests + WSGI integration tests (zero live credentials required)
 Dockerfile               Production-ready Gunicorn container image

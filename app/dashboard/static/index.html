@@ -1,0 +1,1285 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-palette="default">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VayuFit — Performance Dashboard | pacepilot-ai</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="/dashboard/static/styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to dashboard content</a>
+
+  <div id="sidebar-backdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Persistent Left Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6l6.2 12L12.5 11l2.2 4.2L17 12h4" />
+            <circle cx="20.5" cy="12" r="1.4" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Vayu<span class="accent">Fit</span></span>
+          <span class="brand-sub">pacepilot</span>
+        </div>
+        <button type="button" class="btn btn-icon mobile-only" id="sidebar-close" aria-label="Close navigation">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Compact Athlete Status Strip -->
+      <div class="athlete-strip" aria-label="Athlete status">
+        <div class="athlete-stat">
+          <div class="athlete-stat-label">Form</div>
+          <div class="athlete-stat-val mono" id="strip-tsb" style="color:var(--emerald)">TSB —</div>
+        </div>
+        <div class="athlete-stat">
+          <div class="athlete-stat-label">Streak</div>
+          <div class="athlete-stat-val mono" id="strip-streak">—</div>
+        </div>
+        <div class="athlete-stat">
+          <div class="athlete-stat-label">Mode</div>
+          <div class="athlete-stat-val mono" id="strip-mode" style="color:var(--sky)">DEMO</div>
+        </div>
+      </div>
+
+      <nav class="side-nav" role="tablist" aria-label="Dashboard sections">
+        <button type="button" class="side-btn active" role="tab" aria-selected="true" data-tab="overview">
+          <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg></span><span>Overview</span>
+        </button>
+        <button type="button" class="side-btn" role="tab" aria-selected="false" data-tab="analytics">
+          <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span><span>Analytics</span>
+        </button>
+        <button type="button" class="side-btn" role="tab" aria-selected="false" data-tab="strength">
+          <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg></span><span>Strength &amp; PRs</span>
+        </button>
+        <button type="button" class="side-btn" role="tab" aria-selected="false" data-tab="recovery">
+          <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></span><span>Recovery</span>
+        </button>
+        <button type="button" class="side-btn" role="tab" aria-selected="false" data-tab="diet">
+          <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span><span>Diet &amp; Meals</span>
+        </button>
+        <button type="button" class="side-btn" role="tab" aria-selected="false" data-tab="coach">
+          <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span><span>AI Coach</span>
+        </button>
+        <button type="button" class="side-btn" role="tab" aria-selected="false" data-tab="activities">
+          <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><span>Activities</span>
+        </button>
+        <button type="button" class="side-btn" role="tab" aria-selected="false" data-tab="plan">
+          <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></span><span>Plan &amp; Goals</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" id="mode-badge" class="pill pill-demo pill-btn side-mode" title="Click to switch between Demo and Live data" aria-live="polite">Demo Mode</button>
+        <button type="button" class="btn btn-ghost side-settings-btn" id="open-guide-btn">
+          <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span>Website Guide</span>
+        </button>
+        <div class="settings-wrap">
+          <button type="button" class="btn btn-ghost side-settings-btn" id="btn-settings" aria-haspopup="true" aria-expanded="false" aria-label="Display and data settings">
+            <span class="side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span>Settings</span>
+          </button>
+          <div id="settings-menu" class="settings-menu settings-menu-side hidden" role="menu" aria-label="Dashboard settings">
+            <div class="settings-title">Preferences</div>
+            <button type="button" class="menu-item" id="toggle-theme" role="menuitem">
+              <span>Theme</span><span class="menu-val" id="theme-label">Dark</span>
+            </button>
+            <button type="button" class="menu-item" id="toggle-unit" role="menuitem">
+              <span>Units</span><span class="menu-val" id="unit-label">km</span>
+            </button>
+            <button type="button" class="menu-item" id="toggle-cb" role="menuitem" aria-pressed="false">
+              <span>Colorblind Palette</span><span class="menu-val" id="cb-label">Off</span>
+            </button>
+            <div class="menu-sep"></div>
+            <button type="button" class="menu-item" id="toggle-mode" role="menuitem">
+              <span>Data Source</span><span class="menu-val" id="mode-label">Demo</span>
+            </button>
+            <a id="btn-export-csv-menu" class="menu-item" href="/api/dashboard/export.csv?demo=1" role="menuitem">
+              <span>Export Activities</span><span class="menu-val">CSV</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="content-col">
+      <header class="topbar" role="banner">
+        <div class="topbar-inner">
+          <div class="page-head">
+            <button type="button" class="btn btn-icon mobile-only" id="sidebar-open" aria-label="Open navigation">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <div>
+              <h1 id="page-title" class="page-title">Overview</h1>
+              <p id="page-sub" class="page-sub">Your training snapshot at a glance</p>
+            </div>
+          </div>
+          <div class="topbar-actions" aria-label="Primary actions">
+            <div class="segmented segmented-sm" role="group" aria-label="Select date range">
+              <button type="button" data-range="7d">7d</button>
+              <button type="button" data-range="30d" class="active">30d</button>
+              <button type="button" data-range="90d">90d</button>
+              <button type="button" data-range="1y">1y</button>
+              <button type="button" data-range="custom">Custom</button>
+            </div>
+            <button type="button" class="btn btn-sm desktop-only-btn" id="open-invite-topbar">Invite Friends</button>
+            <button type="button" class="btn btn-sm" id="open-alerts-topbar">Alerts <span class="alert-badge hidden" id="alert-count-badge">0</span></button>
+            <button type="button" class="btn btn-sm desktop-only-btn" id="open-guide-topbar">? Guide</button>
+            <button type="button" class="btn btn-primary" id="btn-open-log" aria-label="Log a workout">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              <span>Log Workout</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main id="main-content" class="container">
+    <div id="custom-range-bar" class="custom-range-bar hidden" aria-label="Custom date range">
+      <span>Custom range:</span>
+      <input type="date" id="range-from" aria-label="Start date">
+      <span>to</span>
+      <input type="date" id="range-to" aria-label="End date">
+      <button type="button" class="btn btn-sm btn-primary" id="apply-custom-range">Apply</button>
+    </div>
+    <div id="demo-banner" class="demo-banner hidden" role="status" aria-live="polite">
+      <div class="demo-banner-main">
+        <span class="demo-banner-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </span>
+        <span>Viewing <strong>1 year of sample data</strong> — switch to Live Data to log your own workouts.</span>
+      </div>
+      <div class="demo-banner-actions">
+        <button type="button" class="btn btn-sm demo-switch-btn" id="demo-banner-live">Switch to Live</button>
+        <button type="button" class="btn btn-icon btn-ghost demo-dismiss-btn" id="demo-banner-dismiss" aria-label="Dismiss demo notice">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="error-banner" class="banner banner-error hidden" role="alert"></div>
+    <div id="empty-state" class="empty-card hidden">
+      <div class="empty-icon-wrap" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      </div>
+      <h2>No activities yet</h2>
+      <p>Log a workout in Telegram with <code>/log</code> or <code>/demo</code>, upload a free <code>.gpx</code> file, or switch to <strong>Demo Mode</strong> to explore a full year of sample hybrid-athlete data.</p>
+      <button type="button" class="btn btn-primary" id="empty-try-demo">Open Demo Mode</button>
+    </div>
+
+    <!-- Section A: KPI Overview Cards (Overview Tab) -->
+    <div class="tab-panel" data-tab-panel="overview">
+      <div class="welcome-banner" id="welcome-banner">
+        <div>
+          <div style="font-weight:700;font-size:0.86rem">New to VayuFit? Take the 20-second guide</div>
+          <div class="card-sub">Learn where to log workouts, inspect the muscle map, track macros, and check readiness.</div>
+        </div>
+        <div class="card-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="welcome-guide-btn">Start Guide</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="dismiss-welcome-btn">Dismiss</button>
+        </div>
+      </div>
+      <div class="target-alert-strip hidden" id="target-alert-strip">
+        <div style="font-size:0.8rem">
+          <span class="mono" style="color:var(--emerald);font-weight:700">ACTION NEEDED //</span>
+          <span id="target-alert-text" style="margin-left:6px">Daily targets remaining.</span>
+        </div>
+        <div class="card-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="strip-open-alerts-btn">View Alerts</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="strip-dismiss-btn">Snooze</button>
+        </div>
+      </div>
+      <!-- Interactive Week Strip (Planned vs Completed + One-Click Check Off Today) -->
+      <section class="card week-strip-card" aria-label="This week's training strip">
+        <div class="week-strip-left">
+          <div class="week-strip-label">This Week</div>
+          <div id="week-strip-days" class="week-strip-days" role="list"></div>
+        </div>
+        <div class="week-today-box" id="week-today-box">
+          <div class="week-today-meta">
+            <span class="week-today-tag">Today</span>
+            <strong id="week-today-title" class="week-today-title">—</strong>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm week-today-btn" id="week-today-cta">Done → Log it</button>
+        </div>
+      </section>
+
+      <section aria-label="Key Performance Indicators" class="kpi-grid" id="kpi-grid">
+      <article class="card kpi-card skeleton-target" data-kpi="distance">
+        <div class="kpi-top">
+          <span class="kpi-label">Distance</span>
+          <span class="kpi-delta" id="delta-distance">—</span>
+        </div>
+        <div class="kpi-value mono" id="val-distance">—</div>
+        <div class="sparkline-wrap"><canvas class="sparkline" id="spark-distance" aria-label="Distance sparkline"></canvas></div>
+      </article>
+
+      <article class="card kpi-card skeleton-target" data-kpi="time">
+        <div class="kpi-top">
+          <span class="kpi-label">Total Time</span>
+          <span class="kpi-delta" id="delta-time">—</span>
+        </div>
+        <div class="kpi-value mono" id="val-time">—</div>
+        <div class="sparkline-wrap"><canvas class="sparkline" id="spark-time" aria-label="Duration sparkline"></canvas></div>
+      </article>
+
+      <article class="card kpi-card skeleton-target" data-kpi="elevation">
+        <div class="kpi-top">
+          <span class="kpi-label">Elevation Gain</span>
+          <span class="kpi-delta" id="delta-elevation">—</span>
+        </div>
+        <div class="kpi-value mono" id="val-elevation">—</div>
+        <div class="sparkline-wrap"><canvas class="sparkline" id="spark-elevation" aria-label="Elevation sparkline"></canvas></div>
+      </article>
+
+      <article class="card kpi-card skeleton-target" data-kpi="pace">
+        <div class="kpi-top">
+          <span class="kpi-label">Avg Run Pace</span>
+          <span class="kpi-delta" id="delta-pace">—</span>
+        </div>
+        <div class="kpi-value mono" id="val-pace">—</div>
+        <div class="sparkline-wrap"><canvas class="sparkline" id="spark-pace" aria-label="Pace sparkline"></canvas></div>
+      </article>
+
+      <article class="card kpi-card skeleton-target" data-kpi="activities">
+        <div class="kpi-top">
+          <span class="kpi-label">Activities</span>
+          <span class="kpi-delta" id="delta-activities">—</span>
+        </div>
+        <div class="kpi-value mono" id="val-activities">—</div>
+        <div class="sparkline-wrap"><canvas class="sparkline" id="spark-activities" aria-label="Activities sparkline"></canvas></div>
+      </article>
+      </section>
+
+      <!-- Overview Row: Volume Chart + Quick Coach Snapshot -->
+      <article class="card chart-card">
+        <div class="card-head">
+          <div>
+            <h2>Training Volume Over Time</h2>
+            <p class="card-sub">Weekly aggregated workload</p>
+          </div>
+          <div class="card-actions">
+            <div class="segmented segmented-sm" role="group" aria-label="Volume metric">
+              <button type="button" data-vol-metric="distance_km" class="active">Distance</button>
+              <button type="button" data-vol-metric="time_min">Time</button>
+              <button type="button" data-vol-metric="elevation_m">Elevation</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" data-export-png="chart-volume" aria-label="Download volume chart as PNG">PNG</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-volume" aria-label="Weekly training volume bar chart"></canvas>
+        </div>
+      </article>
+
+      <!-- Interactive Dual-Body Muscle Map -->
+      <article class="card" aria-label="Muscle Strength and Recovery Map">
+        <div class="card-head">
+          <div>
+            <h2>Muscle Strength &amp; Recovery Map</h2>
+            <p class="card-sub">Click any muscle group on the Front or Back figure to inspect volume &amp; logs</p>
+          </div>
+          <span class="pill" style="color:var(--emerald)">Live Volume Map</span>
+        </div>
+        <div class="muscle-layout">
+          <div class="figures-card">
+            <div class="figures-row">
+              <div class="figure-wrap">
+                <div class="figure-label">Front</div>
+                <svg class="body-svg" viewBox="0 0 160 320" aria-label="Front body muscle map">
+                  <circle class="body-outline" cx="80" cy="28" r="18" />
+                  <rect class="body-outline" x="72" y="46" width="16" height="14" rx="4" />
+                  <path class="body-outline" d="M52,60 L108,60 L114,148 L46,148 Z" />
+                  <rect class="body-outline" x="30" y="64" width="18" height="82" rx="9" />
+                  <rect class="body-outline" x="112" y="64" width="18" height="82" rx="9" />
+                  <rect class="body-outline" x="48" y="150" width="28" height="142" rx="12" />
+                  <rect class="body-outline" x="84" y="150" width="28" height="142" rx="12" />
+                  <g class="muscle-zone" data-muscle="shoulders" data-status="moderate">
+                    <ellipse cx="44" cy="70" rx="12" ry="11" />
+                    <ellipse cx="116" cy="70" rx="12" ry="11" />
+                  </g>
+                  <g class="muscle-zone active" data-muscle="chest" data-status="strong">
+                    <rect x="52" y="66" width="26" height="28" rx="7" />
+                    <rect x="82" y="66" width="26" height="28" rx="7" />
+                  </g>
+                  <g class="muscle-zone" data-muscle="biceps" data-status="weak">
+                    <rect x="32" y="84" width="14" height="34" rx="7" />
+                    <rect x="114" y="84" width="14" height="34" rx="7" />
+                  </g>
+                  <g class="muscle-zone" data-muscle="core" data-status="weak">
+                    <rect x="61" y="98" width="38" height="44" rx="8" />
+                  </g>
+                  <g class="muscle-zone" data-muscle="quads" data-status="strong">
+                    <rect x="51" y="158" width="22" height="62" rx="10" />
+                    <rect x="87" y="158" width="22" height="62" rx="10" />
+                  </g>
+                </svg>
+              </div>
+              <div class="figure-wrap">
+                <div class="figure-label">Back</div>
+                <svg class="body-svg" viewBox="0 0 160 320" aria-label="Back body muscle map">
+                  <circle class="body-outline" cx="80" cy="28" r="18" />
+                  <rect class="body-outline" x="72" y="46" width="16" height="14" rx="4" />
+                  <path class="body-outline" d="M52,60 L108,60 L114,148 L46,148 Z" />
+                  <rect class="body-outline" x="30" y="64" width="18" height="82" rx="9" />
+                  <rect class="body-outline" x="112" y="64" width="18" height="82" rx="9" />
+                  <rect class="body-outline" x="48" y="150" width="28" height="142" rx="12" />
+                  <rect class="body-outline" x="84" y="150" width="28" height="142" rx="12" />
+                  <g class="muscle-zone" data-muscle="upperback" data-status="strong">
+                    <path d="M54,60 L106,60 L98,92 L62,92 Z" />
+                  </g>
+                  <g class="muscle-zone" data-muscle="lats" data-status="moderate">
+                    <rect x="52" y="94" width="24" height="36" rx="7" />
+                    <rect x="84" y="94" width="24" height="36" rx="7" />
+                  </g>
+                  <g class="muscle-zone" data-muscle="triceps" data-status="moderate">
+                    <rect x="32" y="84" width="14" height="34" rx="7" />
+                    <rect x="114" y="84" width="14" height="34" rx="7" />
+                  </g>
+                  <g class="muscle-zone" data-muscle="glutes" data-status="strong">
+                    <rect x="50" y="138" width="28" height="28" rx="10" />
+                    <rect x="82" y="138" width="28" height="28" rx="10" />
+                  </g>
+                  <g class="muscle-zone" data-muscle="hamstrings" data-status="weak">
+                    <rect x="51" y="172" width="22" height="50" rx="10" />
+                    <rect x="87" y="172" width="22" height="50" rx="10" />
+                  </g>
+                  <g class="muscle-zone" data-muscle="calves" data-status="moderate">
+                    <rect x="53" y="232" width="18" height="46" rx="8" />
+                    <rect x="89" y="232" width="18" height="46" rx="8" />
+                  </g>
+                </svg>
+              </div>
+            </div>
+            <div class="muscle-legend">
+              <span><i class="muscle-dot" style="background:rgba(45, 212, 191, 0.85)"></i>Strong (On Target)</span>
+              <span><i class="muscle-dot" style="background:rgba(234, 179, 8, 0.85)"></i>Needs Work</span>
+              <span><i class="muscle-dot" style="background:rgba(255, 87, 51, 0.9)"></i>Weak / Train Next</span>
+            </div>
+          </div>
+
+          <div class="readout-card">
+            <div class="readout-top">
+              <div>
+                <span class="kpi-label">Selected Muscle</span>
+                <h3 class="muscle-name" id="m-name">Chest</h3>
+              </div>
+              <span class="pill strong" id="m-status">STRONG</span>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:0.78rem">
+                <span style="color:var(--muted)">Volume Progress</span>
+                <span class="mono" id="m-sets" style="font-weight:700">—</span>
+              </div>
+              <div class="macro-bar"><div class="macro-fill" id="m-bar" style="width:0%;background:var(--sky)"></div></div>
+              <div class="card-sub" id="m-remaining" style="margin-top:5px">Select any muscle group to inspect.</div>
+            </div>
+            <div class="drawer-stats">
+              <div class="d-stat"><span>Recovery</span><strong id="m-recovery">—</strong></div>
+              <div class="d-stat"><span>Status</span><strong id="m-strength">—</strong></div>
+              <div class="d-stat"><span>Last Hit</span><strong id="m-last">—</strong></div>
+            </div>
+            <div>
+              <div class="kpi-label" style="margin-bottom:6px">Recent Exercises</div>
+              <div class="muscle-log-list" id="m-logs"></div>
+            </div>
+            <button type="button" class="btn btn-primary" id="m-log-btn">+ Log Chest Set</button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Quick Explore Shortcuts -->
+      <section class="quick-links" aria-label="Explore more">
+        <button type="button" class="quick-card" data-goto-tab="coach">
+          <span class="qc-head">
+            <span class="qc-ico qc-violet" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span>
+            <span class="qc-title">AI Coach</span>
+            <svg class="qc-arrow" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </span>
+          <span class="qc-sub" id="ov-coach-preview">Weekly insights, recovery advice &amp; today's workout</span>
+        </button>
+        <button type="button" class="quick-card" data-goto-tab="analytics">
+          <span class="qc-head">
+            <span class="qc-ico qc-sky" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>
+            <span class="qc-title">Analytics</span>
+            <svg class="qc-arrow" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </span>
+          <span class="qc-sub">Endurance pace/HR, CTL/ATL/TSB, HR zones &amp; Strength e1RM</span>
+        </button>
+        <button type="button" class="quick-card" data-goto-tab="plan">
+          <span class="qc-head">
+            <span class="qc-ico qc-emerald" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></span>
+            <span class="qc-title">Plan &amp; Goals</span>
+            <svg class="qc-arrow" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </span>
+          <span class="qc-sub">Edit your Mon–Sun split &amp; race readiness targets</span>
+        </button>
+      </section>
+    </div>
+
+    <!-- Dedicated AI Coach Tab -->
+    <div class="tab-panel hidden" data-tab-panel="coach">
+      <section class="grid-main">
+        <article class="card ai-card" aria-label="AI Coach Insights">
+          <div class="card-head">
+            <div>
+              <span class="ai-eyebrow">AI COACH</span>
+              <h2 id="ai-headline">Analyzing your week…</h2>
+            </div>
+            <span class="pill" id="ai-source-pill">Loading</span>
+          </div>
+          <div id="ai-body" class="ai-body">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line short"></div>
+            <div class="skeleton-line"></div>
+          </div>
+        </article>
+
+        <div class="coach-side">
+          <article class="card">
+            <div class="next-label">RECOMMENDED NEXT WORKOUT</div>
+            <h2 class="next-title" id="ai-next-title" style="margin:6px 0">—</h2>
+            <p class="next-detail" id="ai-next-detail"></p>
+            <p class="next-reason" id="ai-next-reason"></p>
+            <div class="coach-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="coach-log-btn">+ Log Today's Session</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-goto-tab="plan">Edit My Plan</button>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="next-label">ASK VIA TELEGRAM</div>
+            <p class="card-sub" style="margin-top:6px;line-height:1.5">
+              Chat 1-on-1 with <strong>@vayufit_bot</strong> using <code>/log</code>, <code>/week</code>, <code>/pr</code>, <code>/chart</code>, and 30-minute follow-up Q&amp;A.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Interactive AI Coach Chat -->
+      <section class="card chat-card" aria-label="Chat with VayuFit AI Coach">
+        <div class="card-head">
+          <div>
+            <h2>Ask VayuFit AI Coach</h2>
+            <p class="card-sub">Grounded in your workouts, load (CTL/ATL/TSB), PRs &amp; weekly plan</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" id="chat-clear">Clear Chat</button>
+        </div>
+
+        <div class="chat-chips" role="group" aria-label="Suggested coaching prompts">
+          <button type="button" class="chip" data-chat-prompt="How is my week going?">How is my week going?</button>
+          <button type="button" class="chip" data-chat-prompt="Chart my bench press progress">Chart my bench press</button>
+          <button type="button" class="chip" data-chat-prompt="Show my HR zones">Show my HR zones</button>
+          <button type="button" class="chip" data-chat-prompt="Show my muscle balance">Muscle balance</button>
+          <button type="button" class="chip" data-chat-prompt="Show my training load chart">Training load chart</button>
+          <button type="button" class="chip" data-chat-prompt="Am I fatigued or ready to push?">Am I fatigued?</button>
+        </div>
+
+        <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-label="Conversation history"></div>
+
+        <form id="chat-form" class="chat-form">
+          <input type="text" id="chat-input" maxlength="1000" placeholder="Ask anything about your training, recovery, PRs, or plan…" aria-label="Message AI Coach" autocomplete="off" required>
+          <button type="submit" class="btn btn-primary" id="chat-send">Send</button>
+        </form>
+      </section>
+    </div>
+
+    <!-- Analytics Tab -->
+    <div class="tab-panel hidden" data-tab-panel="analytics">
+      <div class="subtab-row">
+        <div class="segmented" role="group" aria-label="Analytics mode">
+          <button type="button" data-analytics-mode="endurance" class="active">Endurance</button>
+          <button type="button" data-analytics-mode="strength">Strength</button>
+        </div>
+      </div>
+
+      <div id="analytics-endurance" class="tab-subpanel">
+      <section class="grid-main grid-even">
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <h2>Pace &amp; Heart Rate Trend</h2>
+              <p class="card-sub">Scroll or drag to zoom · hover for details</p>
+            </div>
+            <div class="card-actions">
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-reset-zoom">Reset</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-export-png="chart-pace-hr" aria-label="Download pace and HR chart as PNG">PNG</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart-pace-hr" aria-label="Pace and heart rate dual trend line chart"></canvas>
+          </div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <h2>Heart-Rate Zones</h2>
+              <p class="card-sub" id="zone-source-label">Distribution by minutes</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" data-export-png="chart-zones" aria-label="Download HR zone distribution chart as PNG">PNG</button>
+          </div>
+          <div class="chart-wrap chart-wrap-donut">
+            <canvas id="chart-zones" aria-label="Heart rate zone donut chart"></canvas>
+          </div>
+        </article>
+      </section>
+
+      <article class="card chart-card">
+        <div class="card-head">
+          <div>
+            <h2>Training Load (CTL / ATL / TSB)</h2>
+            <p class="card-sub">
+              Fitness (42d) · Fatigue (7d) · Form (TSB) · <span id="load-source-label">TRIMP</span>
+            </p>
+          </div>
+          <div class="card-actions">
+            <span class="pill" id="form-zone-pill">Optimal</span>
+            <button type="button" class="btn btn-sm btn-ghost" data-export-png="chart-load" aria-label="Download training load chart as PNG">PNG</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-load" aria-label="CTL ATL TSB training load chart"></canvas>
+        </div>
+        <div class="form-legend" aria-label="Training form zones">
+          <span><i class="form-dot" style="background:var(--emerald)"></i>Fresh &gt; +15</span>
+          <span><i class="form-dot" style="background:var(--sky)"></i>Optimal −10 to +15</span>
+          <span><i class="form-dot" style="background:var(--amber)"></i>Fatigued −25 to −10</span>
+          <span><i class="form-dot" style="background:var(--coral)"></i>Overtrained &lt; −25</span>
+        </div>
+      </article>
+
+      <section class="grid-main grid-heat-pr">
+        <article class="card card-clip">
+          <div class="card-head">
+            <div>
+              <h2>Consistency Calendar (365 Days)</h2>
+              <p class="card-sub" id="streak-label">Loading streaks…</p>
+            </div>
+            <div class="heat-legend" aria-hidden="true">
+              <span>Less</span>
+              <i class="hl-0"></i><i class="hl-1"></i><i class="hl-2"></i><i class="hl-3"></i>
+              <span>More</span>
+            </div>
+          </div>
+          <div class="heatmap-scroll">
+            <div id="heatmap-grid" class="heatmap-grid" role="img" aria-label="365-day training consistency heatmap"></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>Personal Records</h2>
+              <p class="card-sub">Endurance &amp; strength milestones</p>
+            </div>
+          </div>
+          <div id="pr-list" class="pr-list"></div>
+        </article>
+      </section>
+      </div>
+
+      <!-- Strength Analytics Subpanel -->
+      <div id="analytics-strength" class="tab-subpanel hidden">
+        <section class="kpi-grid kpi-grid-4">
+          <article class="card kpi-card">
+            <span class="kpi-label">Lifting Volume</span>
+            <div class="kpi-value mono" id="str-total-vol">—</div>
+          </article>
+          <article class="card kpi-card">
+            <span class="kpi-label">Working Sets</span>
+            <div class="kpi-value mono" id="str-total-sets">—</div>
+          </article>
+          <article class="card kpi-card">
+            <span class="kpi-label">Push / Pull Ratio</span>
+            <div class="kpi-value mono" id="str-push-pull">—</div>
+            <div class="ratio-bar" title="Ideal zone: 0.90–1.10"><div class="ratio-target"></div><div class="ratio-pin" data-ratio-pin="pp" style="left:50%"></div></div>
+          </article>
+          <article class="card kpi-card">
+            <span class="kpi-label">Upper / Lower Ratio</span>
+            <div class="kpi-value mono" id="str-upper-lower">—</div>
+            <div class="ratio-bar" title="Ideal zone: 0.90–1.10"><div class="ratio-target"></div><div class="ratio-pin" data-ratio-pin="ul" style="left:50%"></div></div>
+          </article>
+        </section>
+
+        <section class="grid-main grid-even">
+          <article class="card chart-card">
+            <div class="card-head">
+              <div>
+                <h2>Volume by Muscle Group</h2>
+                <p class="card-sub">Weighted primary (1.0) &amp; secondary (0.5) sets</p>
+              </div>
+              <button type="button" class="btn btn-sm btn-ghost" data-export-png="chart-muscles">PNG</button>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-muscles" aria-label="Volume by muscle group chart"></canvas></div>
+          </article>
+
+          <article class="card chart-card">
+            <div class="card-head">
+              <div>
+                <h2>Estimated 1RM Progression</h2>
+                <p class="card-sub">Epley formula across logged sessions</p>
+              </div>
+              <div class="card-actions">
+                <select id="str-exercise-select" class="range-select" aria-label="Select exercise for e1RM trend"></select>
+                <button type="button" class="btn btn-sm btn-ghost" data-export-png="chart-e1rm">PNG</button>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-e1rm" aria-label="Estimated 1RM progression line chart"></canvas></div>
+          </article>
+        </section>
+      </div>
+    </div>
+
+    <!-- Strength & PRs Tab -->
+    <div class="tab-panel hidden" data-tab-panel="strength">
+      <section class="kpi-grid kpi-grid-4">
+        <article class="card kpi-card">
+          <span class="kpi-label">Lifting Volume</span>
+          <div class="kpi-value mono" id="pr-str-vol">—</div>
+        </article>
+        <article class="card kpi-card">
+          <span class="kpi-label">Working Sets</span>
+          <div class="kpi-value mono" id="pr-str-sets">—</div>
+        </article>
+        <article class="card kpi-card">
+          <span class="kpi-label">Push / Pull Ratio</span>
+          <div class="kpi-value mono" id="pr-str-pp">—</div>
+          <div class="ratio-bar" title="Ideal zone: 0.90–1.10"><div class="ratio-target"></div><div class="ratio-pin" data-ratio-pin="pp" style="left:50%"></div></div>
+        </article>
+        <article class="card kpi-card">
+          <span class="kpi-label">Upper / Lower Ratio</span>
+          <div class="kpi-value mono" id="pr-str-ul">—</div>
+          <div class="ratio-bar" title="Ideal zone: 0.90–1.10"><div class="ratio-target"></div><div class="ratio-pin" data-ratio-pin="ul" style="left:50%"></div></div>
+        </article>
+      </section>
+
+      <section class="grid-main grid-even">
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <h2>e1RM Progression</h2>
+              <p class="card-sub">Epley formula across logged sessions</p>
+            </div>
+            <div class="card-actions">
+              <select id="pr-exercise-select" class="range-select" aria-label="Select exercise for PR e1RM trend"></select>
+              <button type="button" class="btn btn-sm btn-ghost" data-export-png="chart-pr-e1rm">PNG</button>
+            </div>
+          </div>
+          <div class="chart-wrap chart-wrap-sm"><canvas id="chart-pr-e1rm"></canvas></div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <h2>Muscle Group Volume</h2>
+              <p class="card-sub">Top weighted groups (kg)</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" data-export-png="chart-pr-muscle">PNG</button>
+          </div>
+          <div class="chart-wrap chart-wrap-sm"><canvas id="chart-pr-muscle"></canvas></div>
+        </article>
+      </section>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h2>Personal Record Board</h2>
+            <p class="card-sub">Strength &amp; endurance benchmarks from your data</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="activity-table">
+            <thead><tr><th>Benchmark</th><th>Category</th><th>Current PR</th><th>Date Set</th><th>Trend</th></tr></thead>
+            <tbody id="pr-board-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </div>
+
+    <!-- Recovery & Readiness Tab -->
+    <div class="tab-panel hidden" data-tab-panel="recovery">
+      <section class="kpi-grid kpi-grid-4">
+        <article class="card kpi-card">
+          <span class="kpi-label">Readiness Score</span>
+          <div class="kpi-value mono" id="readiness-score" style="color:var(--emerald)">84 / 100</div>
+          <span class="card-sub mono" id="readiness-badge" style="color:var(--emerald)">GO HARD // Primed</span>
+        </article>
+        <article class="card kpi-card">
+          <span class="kpi-label">Sleep Hours</span>
+          <div class="kpi-value mono">7h 48m</div>
+          <span class="card-sub">Demo baseline · Target 7h 30m+</span>
+        </article>
+        <article class="card kpi-card">
+          <span class="kpi-label">Resting HR (RHR)</span>
+          <div class="kpi-value mono">51 bpm</div>
+          <span class="card-sub">Baseline: 53 bpm</span>
+        </article>
+        <article class="card kpi-card">
+          <span class="kpi-label">HRV (rMSSD)</span>
+          <div class="kpi-value mono">68 ms</div>
+          <span class="card-sub">7d Avg: 64 ms</span>
+        </article>
+      </section>
+
+      <section class="grid-main grid-even">
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <h2>HRV &amp; RHR Trend (7 Days)</h2>
+              <p class="card-sub">Simulated recovery baseline (connect wearable later)</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" data-export-png="chart-hrv">PNG</button>
+          </div>
+          <div class="chart-wrap chart-wrap-sm"><canvas id="chart-hrv"></canvas></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>Soreness Check-In</h2>
+              <p class="card-sub">Combines with live TSB to update Readiness</p>
+            </div>
+          </div>
+          <div class="sore-stack">
+            <label class="sore-item">
+              <div class="sore-head"><span>Legs / Lower Body</span><span class="mono" id="sore-legs-val">3 / 10</span></div>
+              <input type="range" id="sore-legs" min="1" max="10" value="3">
+            </label>
+            <label class="sore-item">
+              <div class="sore-head"><span>Upper Body</span><span class="mono" id="sore-upper-val">2 / 10</span></div>
+              <input type="range" id="sore-upper" min="1" max="10" value="2">
+            </label>
+            <label class="sore-item">
+              <div class="sore-head"><span>General Fatigue</span><span class="mono" id="sore-fatigue-val">3 / 10</span></div>
+              <input type="range" id="sore-fatigue" min="1" max="10" value="3">
+            </label>
+          </div>
+        </article>
+      </section>
+    </div>
+
+    <!-- Diet & Meal Plan Tab -->
+    <div class="tab-panel hidden" data-tab-panel="diet">
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <h2>Daily Macro Calculator</h2>
+            <p class="card-sub">Tailored to your body weight &amp; gym routine</p>
+          </div>
+          <span class="pill" id="diet-kcal-target" style="color:var(--emerald)">2,520 kcal / day</span>
+        </div>
+        <div class="form-row-4" style="margin-bottom:14px">
+          <label class="diet-field">Body Weight (kg)
+            <input type="number" id="diet-weight" min="35" max="200" value="72">
+          </label>
+          <label class="diet-field">Goal
+            <select id="diet-goal">
+              <option value="cut">Cut (−400 kcal)</option>
+              <option value="maintain" selected>Maintain (0 kcal)</option>
+              <option value="bulk">Lean Bulk (+300 kcal)</option>
+            </select>
+          </label>
+          <label class="diet-field">Gym Routine
+            <select id="diet-routine">
+              <option value="rest">Rest Day (Light)</option>
+              <option value="moderate" selected>Strength / Push-Pull (4–5×/wk)</option>
+              <option value="hybrid">Hybrid Run + Lift (6×/wk)</option>
+            </select>
+          </label>
+          <div style="display:flex;align-items:flex-end">
+            <button type="button" class="btn btn-primary" id="diet-calc-btn" style="width:100%">Recalculate Targets</button>
+          </div>
+        </div>
+        <div class="drawer-stats drawer-stats-4">
+          <div class="d-stat"><span>Protein</span><strong id="macro-protein">144 g</strong><div class="macro-bar"><div class="macro-fill" id="bar-protein" style="width:0%;background:var(--emerald)"></div></div></div>
+          <div class="d-stat"><span>Carbs</span><strong id="macro-carbs">295 g</strong><div class="macro-bar"><div class="macro-fill" id="bar-carbs" style="width:0%;background:var(--sky)"></div></div></div>
+          <div class="d-stat"><span>Fats</span><strong id="macro-fats">75 g</strong><div class="macro-bar"><div class="macro-fill" id="bar-fats" style="width:0%;background:var(--amber)"></div></div></div>
+          <div class="d-stat"><span>Hydration</span><strong id="macro-water">3.2 L</strong><div class="macro-bar"><div class="macro-fill" style="width:75%;background:var(--violet)"></div></div></div>
+        </div>
+      </article>
+
+      <section class="grid-main grid-even">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>Today's Meal Log</h2>
+              <p class="card-sub mono" id="diet-consumed-meta">0 kcal logged</p>
+            </div>
+            <div class="card-actions">
+              <button type="button" class="btn btn-sm" data-meal-preset="veg-cut">Veg Cut Preset</button>
+              <button type="button" class="btn btn-sm" data-meal-preset="hybrid">Hybrid Preset</button>
+            </div>
+          </div>
+          <div id="meal-list" class="meal-list"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>Add Meal</h2>
+              <p class="card-sub">Saved locally in your browser</p>
+            </div>
+          </div>
+          <form id="meal-form" class="goals-form">
+            <label>Meal Name
+              <input type="text" id="meal-name" placeholder="e.g., Paneer Bowl / Oats + Whey" required>
+            </label>
+            <div class="form-row-2">
+              <label>Slot
+                <select id="meal-slot">
+                  <option value="Breakfast">Breakfast</option>
+                  <option value="Lunch">Lunch</option>
+                  <option value="Pre/Post Workout">Pre/Post Workout</option>
+                  <option value="Dinner">Dinner</option>
+                  <option value="Snack">Snack</option>
+                </select>
+              </label>
+              <label>Calories (kcal)
+                <input type="number" id="meal-kcal" min="10" max="3000" placeholder="520" required>
+              </label>
+            </div>
+            <div class="form-row-2">
+              <label>Protein (g)
+                <input type="number" id="meal-p" min="0" max="300" placeholder="38">
+              </label>
+              <label>Carbs (g)
+                <input type="number" id="meal-c" min="0" max="400" placeholder="45">
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary">+ Add to Today's Plan</button>
+          </form>
+        </article>
+      </section>
+    </div>
+
+    <!-- Plan & Goals Tab -->
+    <div class="tab-panel hidden" data-tab-panel="plan">
+      <section class="card" aria-label="Weekly Workout Plan">
+        <div class="card-head">
+          <div>
+            <h2>My Weekly Workout Plan</h2>
+            <p class="card-sub">Your Mon–Sun split feeds directly into the AI Coach panel</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-edit-plan">Edit Plan</button>
+        </div>
+        <div id="plan-grid" class="plan-grid"></div>
+      </section>
+
+      <article class="card goals-card" aria-label="Goals and Progress">
+        <div class="card-head">
+          <div>
+            <h2>Goals &amp; Race Readiness</h2>
+            <p class="card-sub" id="race-subtitle">Weekly distance &amp; race target</p>
+          </div>
+          <button type="button" class="btn btn-sm" id="btn-edit-goals">Edit Goals</button>
+        </div>
+        <div class="rings-row">
+          <div class="ring-item">
+            <svg viewBox="0 0 120 120" class="ring-svg" aria-label="Weekly distance goal progress ring">
+              <circle cx="60" cy="60" r="50" class="ring-bg"/>
+              <circle cx="60" cy="60" r="50" class="ring-fg ring-sky" id="ring-weekly" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
+            </svg>
+            <div class="ring-center">
+              <span class="ring-pct mono" id="ring-weekly-pct">0%</span>
+              <span class="ring-lbl">Weekly</span>
+            </div>
+            <div class="ring-caption" id="ring-weekly-cap">—</div>
+          </div>
+
+          <div class="ring-item">
+            <svg viewBox="0 0 120 120" class="ring-svg" aria-label="Race readiness progress ring">
+              <circle cx="60" cy="60" r="50" class="ring-bg"/>
+              <circle cx="60" cy="60" r="50" class="ring-fg ring-emerald" id="ring-readiness" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
+            </svg>
+            <div class="ring-center">
+              <span class="ring-pct mono" id="ring-ready-pct">0%</span>
+              <span class="ring-lbl">Readiness</span>
+            </div>
+            <div class="ring-caption" id="ring-ready-cap">—</div>
+          </div>
+        </div>
+        <div class="goal-meta" id="goal-meta"></div>
+      </article>
+    </div>
+
+    <!-- Activities Tab -->
+    <div class="tab-panel hidden" data-tab-panel="activities">
+    <section class="card" aria-label="Activity Explorer">
+      <div class="card-head">
+        <div>
+          <h2>Activity Explorer</h2>
+          <p class="card-sub" id="explorer-count">Click any session for route map, elevation, splits &amp; briefing</p>
+        </div>
+        <div class="explorer-filters">
+          <input type="search" id="filter-search" placeholder="Search workouts…" aria-label="Search activities">
+          <select id="filter-sport" aria-label="Filter by sport type">
+            <option value="all">All Sports</option>
+            <option value="Run">Run</option>
+            <option value="Ride">Ride</option>
+            <option value="WeightTraining">Weight Training</option>
+          </select>
+          <input type="number" id="filter-min-km" min="0" step="1" placeholder="Min km" aria-label="Minimum distance">
+          <a id="btn-export-csv" class="btn btn-sm" href="/api/dashboard/export.csv?demo=1">Export CSV</a>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="activity-table">
+          <thead>
+            <tr>
+              <th><button type="button" class="sort-btn" data-sort="start_date">Date</button></th>
+              <th>Title</th>
+              <th>Sport</th>
+              <th><button type="button" class="sort-btn" data-sort="distance_m">Distance</button></th>
+              <th><button type="button" class="sort-btn" data-sort="duration_s">Time</button></th>
+              <th><button type="button" class="sort-btn" data-sort="pace_s_per_km">Pace</button></th>
+              <th><button type="button" class="sort-btn" data-sort="avg_hr">Avg HR</button></th>
+              <th><button type="button" class="sort-btn" data-sort="elevation_gain_m">Elev</button></th>
+            </tr>
+          </thead>
+          <tbody id="activity-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <button type="button" class="btn btn-sm btn-ghost" id="page-prev">← Prev</button>
+        <span id="page-info" class="mono">Page 1 of 1</span>
+        <button type="button" class="btn btn-sm btn-ghost" id="page-next">Next →</button>
+      </div>
+    </section>
+    </div>
+      </main>
+
+      <footer class="footer">
+        <span>VayuFit · pacepilot-ai — deterministic sports-science analytics powered by Python, Postgres &amp; Gemini</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Activity Detail Drawer -->
+  <div id="drawer-backdrop" class="backdrop hidden" aria-hidden="true"></div>
+  <aside id="activity-drawer" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-head">
+      <div>
+        <span class="pill" id="drawer-sport">—</span>
+        <h2 id="drawer-title">Activity Detail</h2>
+        <p class="card-sub" id="drawer-date">—</p>
+      </div>
+      <button type="button" class="btn btn-sm" id="drawer-close" aria-label="Close activity detail drawer">Close (Esc)</button>
+    </div>
+    <div class="drawer-body" id="drawer-body">
+      <div class="drawer-stats" id="drawer-stats"></div>
+      <div class="drawer-section">
+        <h3>Route Map</h3>
+        <div id="drawer-map" class="drawer-map"></div>
+        <div id="drawer-map-empty" class="map-empty hidden">No GPS route recorded for this entry (manual log or strength session).</div>
+      </div>
+      <div class="drawer-section hidden" id="drawer-elev-sec">
+        <h3>Elevation &amp; Pace / HR Profile</h3>
+        <div class="chart-wrap chart-wrap-sm"><canvas id="chart-detail-stream"></canvas></div>
+      </div>
+      <div class="drawer-section hidden" id="drawer-splits-sec">
+        <h3>Kilometer Splits</h3>
+        <table class="mini-table">
+          <thead><tr><th>Split</th><th>Dist</th><th>Pace</th><th>Avg HR</th></tr></thead>
+          <tbody id="drawer-splits-body"></tbody>
+        </table>
+      </div>
+      <div class="drawer-section hidden" id="drawer-sets-sec">
+        <h3>Strength Sets</h3>
+        <table class="mini-table">
+          <thead><tr><th>Exercise</th><th>Set</th><th>Load</th><th>Reps</th></tr></thead>
+          <tbody id="drawer-sets-body"></tbody>
+        </table>
+      </div>
+      <div class="drawer-section hidden" id="drawer-briefing-sec">
+        <h3 class="briefing-eyebrow">Coach Briefing</h3>
+        <div id="drawer-briefing" class="briefing-box"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Edit Goals Modal -->
+  <div id="goals-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="goals-modal-title">
+    <div class="modal-card">
+      <div class="card-head">
+        <h2 id="goals-modal-title">Update Training Goals</h2>
+        <button type="button" class="btn btn-icon" id="goals-close" aria-label="Close goals dialog">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <form id="goals-form" class="goals-form">
+        <label>Weekly Distance Goal (km)
+          <input type="number" id="goal-weekly-km" min="1" max="500" step="0.5" required>
+        </label>
+        <label>Race Name
+          <input type="text" id="goal-race-name" placeholder="Spring Half Marathon">
+        </label>
+        <label>Race Date
+          <input type="date" id="goal-race-date">
+        </label>
+        <label>Race Distance (km)
+          <input type="number" id="goal-race-dist" min="1" max="200" step="0.1" placeholder="21.1">
+        </label>
+        <label>Target Finish Time (minutes)
+          <input type="number" id="goal-target-min" min="5" max="1200" step="1" placeholder="105">
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="goals-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Goals</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Log Workout Modal -->
+  <div id="log-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="log-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="card-head">
+        <h2 id="log-modal-title">Log a Workout</h2>
+        <button type="button" class="btn btn-icon" id="log-close" aria-label="Close log workout dialog">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="segmented segmented-sm" role="tablist" aria-label="Workout type" style="margin-bottom:14px">
+        <button type="button" data-log-tab="strength" class="active">Strength</button>
+        <button type="button" data-log-tab="endurance">Run / Ride / Walk</button>
+        <button type="button" data-log-tab="gpx">Upload .GPX</button>
+      </div>
+
+      <form id="log-strength-form" class="goals-form">
+        <div class="form-row-2">
+          <label>Session Title
+            <input type="text" id="log-str-title" placeholder="Push Day" required>
+          </label>
+          <label>Date
+            <input type="date" id="log-str-date" required>
+          </label>
+        </div>
+        <label>Exercises &amp; Sets (Hevy format)
+          <textarea id="log-str-desc" rows="6" placeholder="Bench Press (Barbell)&#10;Set 1: 80 kg x 8&#10;Set 2: 80 kg x 7&#10;&#10;Shoulder Press (Dumbbell)&#10;Set 1: 25 kg x 10" required></textarea>
+        </label>
+        <label>Duration (minutes, optional)
+          <input type="number" id="log-str-dur" min="5" max="360" placeholder="45">
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="log-cancel-1">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Strength Workout</button>
+        </div>
+      </form>
+
+      <form id="log-endurance-form" class="goals-form hidden">
+        <div class="form-row-2">
+          <label>Sport
+            <select id="log-end-sport">
+              <option value="Run">Run</option>
+              <option value="Ride">Ride</option>
+              <option value="Walk">Walk</option>
+            </select>
+          </label>
+          <label>Date
+            <input type="date" id="log-end-date" required>
+          </label>
+        </div>
+        <label>Title (optional)
+          <input type="text" id="log-end-title" placeholder="Morning Easy Run">
+        </label>
+        <div class="form-row-2">
+          <label>Distance (km)
+            <input type="number" id="log-end-dist" min="0.1" max="300" step="0.1" placeholder="10" required>
+          </label>
+          <label>Duration (minutes)
+            <input type="number" id="log-end-dur" min="1" max="1200" step="1" placeholder="54" required>
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label>Avg HR (bpm, optional)
+            <input type="number" id="log-end-hr" min="40" max="230" placeholder="148">
+          </label>
+          <label>Elevation Gain (m, optional)
+            <input type="number" id="log-end-elev" min="0" max="10000" placeholder="75">
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="log-cancel-2">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Activity</button>
+        </div>
+      </form>
+
+      <form id="log-gpx-form" class="goals-form hidden">
+        <label class="dropzone" id="gpx-dropzone" for="log-gpx-file">
+          <span class="dz-icon-wrap" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/></svg>
+          </span>
+          <strong id="gpx-file-label">Drop a .gpx file here or click to browse</strong>
+          <span class="dz-sub">Supports free exports from Garmin, Nike Run Club, Apple Health, Samsung Health &amp; Strava Web (max 5 MB)</span>
+          <input type="file" id="log-gpx-file" accept=".gpx,application/gpx+xml,application/xml,text/xml" class="sr-only">
+        </label>
+        <div class="form-row-2">
+          <label>Sport
+            <select id="log-gpx-sport">
+              <option value="Run">Run</option>
+              <option value="Ride">Ride</option>
+              <option value="Walk">Walk</option>
+            </select>
+          </label>
+          <label>Title (optional)
+            <input type="text" id="log-gpx-title" placeholder="Uses GPX track name">
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="log-cancel-3">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="log-gpx-submit">Upload GPX &amp; Analyze</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Weekly Workout Plan Modal -->
+  <div id="plan-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="plan-modal-title">
+    <div class="modal-card modal-xl">
+      <div class="card-head">
+        <div>
+          <h2 id="plan-modal-title">My Weekly Workout Plan</h2>
+          <p class="card-sub">Edit your Monday–Sunday training split</p>
+        </div>
+        <button type="button" class="btn btn-icon" id="plan-close" aria-label="Close workout plan dialog">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <form id="plan-form" class="goals-form">
+        <div id="plan-editor-rows" class="plan-editor-rows"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="plan-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Weekly Plan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar (<= 860px) -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
+    <button type="button" class="mobile-nav-btn active" data-tab="overview">Home</button>
+    <button type="button" class="mobile-nav-btn" data-tab="analytics">Stats</button>
+    <button type="button" class="mobile-nav-btn" data-tab="strength">PRs</button>
+    <button type="button" class="mobile-nav-btn" data-tab="recovery">Ready</button>
+    <button type="button" class="mobile-nav-btn" data-tab="diet">Diet</button>
+    <button type="button" class="mobile-nav-btn" data-tab="coach">Coach</button>
+    <button type="button" class="mobile-nav-btn" data-tab="activities">Logs</button>
+  </nav>
+
+  <!-- Website Guide Drawer -->
+  <div class="backdrop hidden" id="guide-backdrop" aria-hidden="true"></div>
+  <aside class="drawer hidden" id="guide-modal" role="dialog" aria-modal="true" aria-label="VayuFit Website Guide">
+    <div class="drawer-head">
+      <div>
+        <span class="briefing-eyebrow">ONBOARDING // QUICK TOUR</span>
+        <h2>How to Use VayuFit</h2>
+      </div>
+      <button type="button" class="btn btn-sm" id="guide-close">Close (Esc)</button>
+    </div>
+    <div class="drawer-body">
+      <p class="card-sub" style="font-size:0.86rem">VayuFit tracks strength, running, recovery, and nutrition in one dark-mode dashboard. Here is where everything lives:</p>
+      <div class="guide-steps">
+        <div class="guide-card"><div class="guide-card-num">01 // Overview</div><div class="guide-card-title">Daily Snapshot</div><p class="guide-card-desc">Weekly streak strip, KPI sparklines, volume chart, and interactive body muscle map.</p></div>
+        <div class="guide-card"><div class="guide-card-num">02 // Analytics</div><div class="guide-card-title">Load &amp; Zones</div><p class="guide-card-desc">CTL/ATL/TSB fitness trends, HR zones, pace/HR zoom, and 365d heatmap.</p></div>
+        <div class="guide-card"><div class="guide-card-num">03 // Strength &amp; PRs</div><div class="guide-card-title">Gym &amp; Records</div><p class="guide-card-desc">e1RM trends, Push/Pull &amp; Upper/Lower balance pins, and full PR board.</p></div>
+        <div class="guide-card"><div class="guide-card-num">04 // Recovery</div><div class="guide-card-title">Readiness Score</div><p class="guide-card-desc">TSB + soreness sliders update Go Hard / Easy / Rest live.</p></div>
+        <div class="guide-card"><div class="guide-card-num">05 // Diet &amp; Meals</div><div class="guide-card-title">Macros &amp; Fuel</div><p class="guide-card-desc">Macro calculator, meal presets, and daily kcal/protein tracking.</p></div>
+        <div class="guide-card"><div class="guide-card-num">06 // Coach &amp; Logs</div><div class="guide-card-title">AI &amp; History</div><p class="guide-card-desc">Chat with inline charts, upload free .gpx files, and inspect routes.</p></div>
+      </div>
+      <div class="briefing-box">
+        <div class="kpi-label" style="margin-bottom:4px">Desktop Keyboard Shortcuts</div>
+        <span class="mono">[1–8] Switch Tabs &nbsp;•&nbsp; [/] Search Activities &nbsp;•&nbsp; [Esc] Close Drawers</span>
+      </div>
+      <button type="button" class="btn btn-primary" id="guide-got-it">Got it — Start Exploring</button>
+    </div>
+  </aside>
+
+  <!-- Invite Friends Drawer -->
+  <div class="backdrop hidden" id="invite-backdrop" aria-hidden="true"></div>
+  <aside class="drawer hidden" id="invite-modal" role="dialog" aria-modal="true" aria-label="Invite Friends">
+    <div class="drawer-head">
+      <div>
+        <span class="briefing-eyebrow">COMMUNITY // REFERRAL</span>
+        <h2>Invite Friends</h2>
+      </div>
+      <button type="button" class="btn btn-sm" id="invite-close">Close (Esc)</button>
+    </div>
+    <div class="drawer-body">
+      <p class="card-sub" style="font-size:0.86rem">Share VayuFit with running or gym partners to compare streaks, PRs, and weekly volume.</p>
+      <div class="d-stat">
+        <span style="margin-bottom:8px">Your Invite Link</span>
+        <div style="display:flex;gap:8px">
+          <input class="goals-input mono" id="invite-link-input" type="text" value="https://github.com/avanihmd0210-ui/pacepilot-ai" readonly style="flex:1">
+          <button type="button" class="btn btn-primary btn-sm" id="copy-invite-btn">Copy</button>
+        </div>
+      </div>
+      <div class="d-stat">
+        <span style="margin-bottom:8px">Send Invite by Email</span>
+        <form id="invite-email-form" style="display:flex;gap:8px">
+          <input class="goals-input" id="invite-email-input" type="email" placeholder="friend@example.com" required style="flex:1">
+          <button type="submit" class="btn btn-primary btn-sm">Send</button>
+        </form>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Reminders & Daily Target Alerts Drawer -->
+  <div class="backdrop hidden" id="alerts-backdrop" aria-hidden="true"></div>
+  <aside class="drawer hidden" id="alerts-drawer" role="dialog" aria-modal="true" aria-label="Reminders and daily target alerts">
+    <div class="drawer-head">
+      <div>
+        <span class="briefing-eyebrow">ALERTS // REMINDERS</span>
+        <h2>Daily Targets &amp; Reminders</h2>
+      </div>
+      <button type="button" class="btn btn-sm" id="alerts-close">Close (Esc)</button>
+    </div>
+    <div class="drawer-body">
+      <div class="d-stat">
+        <div class="card-head" style="margin-bottom:8px">
+          <span>Incomplete Daily Targets</span>
+          <span class="pill" id="incomplete-targets-pill" style="color:var(--emerald)">0 left</span>
+        </div>
+        <div id="incomplete-targets-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+      <div class="d-stat">
+        <div class="card-head" style="margin-bottom:8px">
+          <span>Custom Reminders</span>
+          <button type="button" class="btn btn-sm" id="test-alert-btn">Test Alert</button>
+        </div>
+        <div id="reminders-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"></div>
+        <form id="reminder-form" class="goals-form">
+          <input type="text" id="rem-title" placeholder="e.g., Evening Run / Drink 500ml Water" required>
+          <div class="form-row-2">
+            <input type="time" id="rem-time" value="18:30" required>
+            <select id="rem-cat">
+              <option value="Workout">Workout</option>
+              <option value="Diet">Diet</option>
+              <option value="Hydration">Hydration</option>
+              <option value="Recovery">Recovery</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">+ Set Reminder</button>
+        </form>
+      </div>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <div id="heatmap-tooltip" class="heatmap-tooltip hidden" role="tooltip"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.2.0/dist/chartjs-plugin-zoom.min.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="/dashboard/static/app.js"></script>
+</body>
+</html>
