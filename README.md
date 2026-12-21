@@ -9,13 +9,17 @@
 
 ---
 
-## Screenshots / Demo
+## Screenshots
 
-> *Add your live screenshots or recorded Telegram GIFs here once deployed.*
+![VayuFit Overview Dashboard](docs/screenshots/dashboard-overview.png)
 
-| Post-Workout Briefing | Interactive Web Dashboard | 30-Min Coach Q&A |
-| --- | --- | --- |
-| `![Briefing placeholder](docs/screenshots/briefing.png)` | `![Dashboard placeholder](docs/screenshots/dashboard.png)` | `![Chat placeholder](docs/screenshots/chat.png)` |
+| Interactive Dual-Body Muscle Map | Activity Detail Drawer & Briefing |
+| --- | --- |
+| ![Interactive Muscle Map](docs/screenshots/muscle-map.png) | ![Activity Detail Drawer](docs/screenshots/activity-drawer.png) |
+
+| Telegram Endurance Chart (`e01`) | Telegram Strength Chart (`s01`) |
+| --- | --- |
+| ![Telegram Endurance Chart](docs/screenshots/telegram-endurance.png) | ![Telegram Strength Chart](docs/screenshots/telegram-strength.png) |
 
 ---
 
@@ -36,7 +40,12 @@ VayuFit ships with a responsive, dark/light-mode **sports-analytics web dashboar
 - **Activity Explorer, `.gpx` Upload & Detail Drawer:** Searchable, sortable, filterable, paginated table with CSV export; **+ Log Workout** supports manual strength paste, cardio entries, and free **`.gpx` file drag-and-drop upload** (pure-Python XML parser with Haversine distance, elevation gain, HR extraction, km splits, and route map). Clicking any row opens a slide-over drawer with a **Leaflet GPS route map**, elevation + HR stream chart, splits table, strength sets, and cached AI coach briefing.
 - **AI Coach Panel & Interactive Chat:** Weekly summary, recovery guidance, and recommended next workout with reasoning — backed by safety guardrails (`TSB < -25` or `ACWR > 1.5` forces rest/easy day) and instant deterministic fallback — plus an interactive **Ask VayuFit AI Coach** chat bar that renders **inline Chart.js charts** right inside chat bubbles (e.g., bench press e1RM, HR zones, muscle balance, training load).
 - **Plan & Goals:** Editable weekly Mon–Sun workout plan (`migrations/004_workout_plan.sql`) fed into AI Coach recommendations, plus weekly distance target, race date, distance, and target finish time (`migrations/003_athlete_goals.sql`) with animated SVG progress rings and Riegel projected finish time.
-- **UX & Accessibility:** Persistent left sidebar (`Overview`, `Analytics`, `AI Coach`, `Activities`, `Plan & Goals`), dark/light theme toggle, `km`/`mi` unit toggle, skeleton loaders, empty/error states, keyboard navigation (`Escape` closes drawer/modal), ARIA labels, and `prefers-reduced-motion` support.
+- **Interactive Muscle Map & Hybrid Tabs:**
+  - Clickable **Front & Back SVG Muscle Strength & Recovery Map** wired to live strength volume data with `+ Log <Muscle> Set` shortcut
+  - Dedicated **`Strength & PRs`** tab with Push/Pull & Upper/Lower balance marker bars, e1RM trends, and a full PR board
+  - Dedicated **`Recovery`** tab with TSB-informed Readiness Score, soreness sliders, and 7-day HRV/RHR trend chart
+  - Dedicated **`Diet & Meals`** tab with macro calculator, Veg Cut / Hybrid presets, and `localStorage`-persisted meal logging
+- **UX & Accessibility:** Persistent left sidebar (`Overview`, `Analytics`, `Strength & PRs`, `Recovery`, `Diet & Meals`, `AI Coach`, `Activities`, `Plan & Goals`), mobile bottom navigation bar, **Alerts & Reminders** drawer, **Website Guide** drawer, **Invite Friends** drawer, **Deep Graphite & Racing Coral** dark theme + light theme toggle, `km`/`mi` unit toggle, keyboard navigation (`1–8`, `/`, `Escape`), ARIA labels, and `prefers-reduced-motion` support.
 
 ### Demo Mode (No Strava Account Required)
 
