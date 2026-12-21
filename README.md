@@ -1,6 +1,6 @@
 # VayuFit (`pacepilot-ai`)
 
-> **Multi-agent AI fitness coach for Telegram** — reacts to completed Strava workouts within ~60 seconds, delivers deterministic sports-science analytics and dark-mode charts, and holds a 30-minute context-aware Q&A conversation.
+> **AI fitness coach for hybrid athletes — Telegram bot + full interactive web dashboard.** Log strength sets, runs, or free `.gpx` exports (Strava optional), get deterministic sports-science analytics, inline AI Coach charts, an interactive dual-body muscle map, recovery readiness, and macro tracking.
 
 ![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)
@@ -61,7 +61,7 @@ Open **`http://127.0.0.1:8080/dashboard?demo=1`** (or click **Demo Mode / Live D
 
 ## Overview
 
-**VayuFit** (`pacepilot-ai`) is a serverless, single-tenant coaching bot built for hybrid athletes who log lifting in Hevy (synced to Strava) and runs/rides in Strava.
+**VayuFit** (`pacepilot-ai`) is a serverless, single-tenant coaching platform built for hybrid athletes. Use it **100% free** with manual strength/cardio logs, drag-and-drop **`.gpx` file uploads**, Telegram `/log` & `/demo`, or **Demo Mode** — Strava API webhooks are supported as an optional integration.
 
 Its core design invariant is **zero LLM arithmetic**:
 - All math (volume, bilateral dumbbell tonnage, e1RM, PRs, muscle ratios, Δt-weighted HR zones, aerobic decoupling, TRIMP, ACWR, splits, run classification) runs in pure Python.
@@ -132,6 +132,7 @@ flowchart LR
 - **Queue & Ephemeral State:** Upstash QStash + Upstash Redis REST API
 - **LLM:** Google Gemini (`google-genai` SDK, structured Pydantic outputs)
 - **Analytics & Charts:** `pydantic`, `pydantic-settings`, `numpy`, `matplotlib` (Agg backend)
+- **Web Dashboard:** Zero-build-step HTML5 / CSS3 custom properties / ES6 Modules, `Chart.js` (+ zoom plugin), `Leaflet` (OpenStreetMap), **Deep Graphite & Racing Coral** theme + Okabe-Ito colorblind override
 - **Security:** `cryptography` (Fernet), `pyjwt`, `hmac.compare_digest`, regex log redaction
 - **Quality:** `pytest`, `pytest-cov`, `ruff`, `mypy`, GitHub Actions CI
 
@@ -146,16 +147,19 @@ app/
   agents/                Orchestrator, Data Agent, Strength/Endurance Analysts, Chart Agent, Conversation
   charts/                Dark theme + 24 presets (12 strength, 10 endurance, 2 cross)
   clients/               Strava (429/5xx retry + pagination), Gemini (daily cap), Telegram
+  dashboard/             Dashboard aggregation service, AI insights/chat, Demo Mode generator
+    static/              Zero-build UI (index.html, styles.css, app.js, charts.js, extras.js, api.js, format.js)
   memory/                30-min Redis session state and pronoun helpers
-  metrics/               Pure-Python strength & endurance engines + 3-tier muscle resolver
+  metrics/               Pure-Python strength, endurance, EWMA load (CTL/ATL/TSB) & 3-tier muscle resolver
   models/                Typed Pydantic domain models & Gemini-compatible structured schemas
-  parsers/               Validated Hevy->Strava description parser
+  parsers/               Hevy->Strava description parser + stdlib XML .gpx upload parser
   platform/              WSGI adapter & dependency-injection wiring
   prompts/               Versioned Markdown prompts + safe UTF-8 loader
   render/                Telegram Markdown -> escaped, balanced, chunked HTML renderer
   security/              Constant-time auth, Fernet cipher, QStash JWT verifier, log redaction
   storage/               Postgres repos, Redis client/lock, QStash publisher, OAuth state
-  web/                   Transport-agnostic endpoint handlers
+  web/                   Transport-agnostic endpoint handlers (incl. /api/dashboard/*)
+docs/screenshots/        Live dashboard & Telegram chart screenshots
 migrations/              Idempotent SQL schema files (001–004)
 scripts/                 apply_migrations, bootstrap_oauth, setup_*_webhook, backfill_history, delete_all_data
 tests/                   Unit tests + WSGI integration tests (zero live credentials required)
@@ -213,11 +217,12 @@ docker compose up --build
 2. Add every variable from `.env.example` in **Vercel → Settings → Environment Variables**.
 3. Also add `CRON_SECRET` set to the **exact same value** as `INTERNAL_API_SECRET`.
 4. Set `APP_URL` to your deployed `https://<project>.vercel.app` URL and redeploy.
-5. Connect Strava & Telegram:
+5. Connect Telegram (and optionally Strava if you have API access):
    ```bash
+   python scripts/setup_telegram_webhook.py set
+   # Optional (Strava API now requires a paid tier):
    python scripts/bootstrap_oauth.py
    python scripts/setup_strava_webhook.py create   # copy returned id into STRAVA_SUBSCRIPTION_ID & redeploy
-   python scripts/setup_telegram_webhook.py set
    ```
 6. Backfill historical activities (optional, paginated & idempotent):
    ```bash
@@ -233,7 +238,7 @@ See [`.env.example`](./.env.example) for the complete template.
 | Group | Variables |
 | --- | --- |
 | **Telegram** | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_OWNER_CHAT_ID` |
-| **Strava** | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_VERIFY_TOKEN`, `STRAVA_ATHLETE_ID`, `STRAVA_API_BASE`, `STRAVA_SUBSCRIPTION_ID` |
+| **Strava** *(optional)* | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_VERIFY_TOKEN`, `STRAVA_ATHLETE_ID`, `STRAVA_API_BASE`, `STRAVA_SUBSCRIPTION_ID` |
 | **Gemini** | `GEMINI_API_KEY`, `GEMINI_MODEL_ORCHESTRATOR`, `GEMINI_MODEL_ANALYST`, `GEMINI_MODEL_CONVERSATION`, `GEMINI_DAILY_CALL_CAP` |
 | **Storage/Queue** | `DATABASE_URL`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` |
 | **App/Guardrails** | `APP_URL`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, `CRON_SECRET`, `SESSION_TTL_SECONDS`, `LOG_LEVEL`, `STRAVA_LLM_ANALYSIS_ENABLED`, `STRAVA_CACHE_TTL_DAYS`, `BRIEFING_MIN_DURATION_SECONDS`, `BRIEFING_MIN_DISTANCE_METERS` |
@@ -249,8 +254,7 @@ For personal health/fitness data, consider using a billed Google AI Studio proje
 
 ## Future Improvements
 
-- Optional multi-tenant user model with per-user OAuth tokens, Telegram chat IDs, and profiles.
-- Interactive Telegram inline-keyboard pickers for `/chart` and `/compare` (selecting any of the 24 presets).
-- Richer endurance overlay comparisons (`e06_run_overlay`, `e07_weekly_volume_zones`, `x01_training_load_acwr`) wired directly into conversational chart requests.
-- Optional lightweight web dashboard for browsing historical workouts and training-load trends.
+- Optional Owner PIN / session auth gate for mutating `Live Data` endpoints on public Vercel deployments (while keeping Demo Mode open).
+- Server-side Postgres persistence for Diet meal logs, custom reminders, and real wearable HRV/sleep sync.
+- Multi-tenant user model with per-user OAuth tokens, Telegram chat IDs, and profiles.
 - Live Postgres integration tests via Testcontainers in GitHub Actions CI.
